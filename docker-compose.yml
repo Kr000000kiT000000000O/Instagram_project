@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  
+  sqlserver:
+   
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    
+   
+    ports:
+      - "1433:1433"
+   
+    environment:
+   
+      SA_PASSWORD: NotVerySecure0!
+      MSSQL_SA_PASSWORD: NotVerySecure0!
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: developer
+      MSSQL_AGENT_ENABLED: "true"
+    
+   
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools/bin/sqlcmd", "-S", "localhost", "-U", "SA", "-P", "NotVerySecure0!", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+ 
+  api:
+   
+    build:
+      context: .
+      dockerfile: Dockerfile
+    
+    ports:
+      - "5000:80"
+
+    
+    
+    environment:
+ 
+      ConnectionStrings__DefaultConnection: "Server=sqlserver;Database=JsonSeedingDb;User Id=SA;Password=NotVerySecure0!;Encrypt=false;TrustServerCertificate=true;"
+      
+    
+      ASPNETCORE_ENVIRONMENT: Production
+      
+     
+      ASPNETCORE_URLS: http://+:80
+      
+   
+      Logging__LogLevel__Default: Information
+      Logging__LogLevel__Microsoft.AspNetCore: Warning
+    
+  
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    
+    volumes:
+      - ./appsettings.json:/app/appsettings.json
+      - ./json-seeding-datasets-exam/:/app/json-seeding-datasets-exam/
+
+
+volumes:
+  sqlserver_data:
+    driver: local
+
+networks:
+  default:
+    name: json-seeding-network
+    driver: bridge
